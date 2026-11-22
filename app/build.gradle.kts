@@ -62,13 +62,10 @@ android {
             )
         }
 
-//        debug {
-//            isMinifyEnabled = true
-//            proguardFiles(
-//                getDefaultProguardFile("proguard-android-optimize.txt"),
-//                "proguard-rules.pro",
-//            )
-//        }
+        debug {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+        }
     }
 
     compileOptions {
@@ -103,6 +100,36 @@ android {
 baselineProfile {
     filter {
         include("merail.life.mejourney.**")
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        if (variant.name == "nonMinifiedRelease" || variant.name == "benchmarkRelease") {
+            variant.applicationId.set("merail.life.mejourney.profile")
+        }
+    }
+}
+
+val publishedApplicationId = "merail.life.mejourney"
+
+tasks.configureEach {
+    val taskName = name
+    val wouldTouchPublishedApp = taskName in setOf(
+        "installRelease",
+        "uninstallRelease",
+        "uninstallAll",
+        "connectedReleaseAndroidTest",
+    )
+    if (wouldTouchPublishedApp) {
+        doFirst {
+            throw GradleException(
+                "Task '$taskName' is disabled for safety: it would install or uninstall the " +
+                    "published Mejourney app ('$publishedApplicationId') and could delete it together " +
+                    "with its local data. Use the debug variant ('.debug') for local installs and " +
+                    "instrumented tests instead.",
+            )
+        }
     }
 }
 
