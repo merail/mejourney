@@ -1,8 +1,8 @@
 package merail.life.home.main.tabs
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,8 +12,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,7 +38,7 @@ internal fun ColumnScope.CommonList(
     LazyVerticalStaggeredGrid(
         columns = StaggeredGridCells.Fixed(2),
         contentPadding = PaddingValues(
-            bottom = 4.dp,
+            bottom = 16.dp,
         ),
         verticalItemSpacing = 4.dp,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -66,10 +69,7 @@ private fun CommonItem(
     item: HomeItem,
     navigateToContent: (String) -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .animateContentSize(),
-    ) {
+    Column {
         var isImageLongClicked by remember {
             mutableStateOf(false)
         }
@@ -95,13 +95,18 @@ private fun AnimatedImageText(
     isVisible: Boolean,
     item: HomeItem,
 ) {
+    val bringIntoViewRequester = remember {
+        BringIntoViewRequester()
+    }
+
     AnimatedVisibility(
         visible = isVisible,
-        enter = expandVertically(),
-        exit = shrinkVertically(),
+        enter = fadeIn(),
+        exit = shrinkVertically() + fadeOut(),
     ) {
         Column(
             modifier = Modifier
+                .bringIntoViewRequester(bringIntoViewRequester)
                 .padding(12.dp),
         ) {
             Text(
@@ -113,6 +118,12 @@ private fun AnimatedImageText(
                 text = item.description,
                 style = MejourneyTheme.typography.bodyLarge,
             )
+        }
+    }
+
+    LaunchedEffect(isVisible) {
+        if (isVisible) {
+            bringIntoViewRequester.bringIntoView()
         }
     }
 }

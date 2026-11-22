@@ -6,6 +6,7 @@ import merail.life.data.api.IServerRepository
 import merail.life.data.api.model.ContentModel
 import merail.life.data.api.model.HomeElementModel
 import merail.life.data.impl.BuildConfig
+import merail.life.domain.ServerConstants
 import javax.inject.Inject
 
 internal class ServerRepository @Inject constructor(
@@ -21,7 +22,7 @@ internal class ServerRepository @Inject constructor(
                 place = it.place,
                 title = it.title,
                 description = it.description,
-                imageUrl = BuildConfig.DOMAIN_URL + it.imageUrl,
+                imageUrl = it.imageUrl.toFullImageUrl(),
             )
         }
     }
@@ -35,9 +36,16 @@ internal class ServerRepository @Inject constructor(
                 title = it.title,
                 text = it.body,
                 imagesUrls = it.imagesUrls.map { imageUrl ->
-                    BuildConfig.DOMAIN_URL + imageUrl
+                    imageUrl.toFullImageUrl()
                 },
             )
         }
+    }
+
+    private fun String.toFullImageUrl(): String {
+        val domain = BuildConfig.DOMAIN_URL
+        val hasScheme = domain.startsWith(ServerConstants.HTTP_URL_PREFIX) ||
+            domain.startsWith(ServerConstants.HTTPS_URL_PREFIX)
+        return (if (hasScheme) domain else ServerConstants.HTTPS_URL_PREFIX + domain) + this
     }
 }
