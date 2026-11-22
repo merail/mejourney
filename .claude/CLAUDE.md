@@ -56,7 +56,7 @@ The Gradle convention plugin lives in `plugin/convention` (included build via `p
 The server URL and token are not committed. They come from `local.properties` (read by the convention plugin and `app/build.gradle.kts`):
 
 ```
-domainUrl=https://mejourney.duckdns.org
+domainUrl=mejourney.duckdns.org
 accessToken=<X-Mejourney-Token value>
 ```
 
