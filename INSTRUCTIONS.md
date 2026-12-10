@@ -1,7 +1,5 @@
 # Mejourney
 
-Shared project instructions for every agent working in this repository (Claude Code, DeepSeek Harness, Codex).
-
 ## Project
 
 Mejourney is a travel-blog Android app (author "merail" / Meshcherov Rail). It shows travel posts (covers + content with photos) grouped by country / place / year, with anonymous Firebase Auth, push notifications (Messaging), Crashlytics, Analytics, Remote Config (snowfall effect toggle), and offline caching via Room.
