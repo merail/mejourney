@@ -1,42 +1,83 @@
 # Mejourney
 
-## Overview
+Shared project instructions for every agent working in this repository (Claude Code, DeepSeek Harness, Codex).
 
-Mejourney is an Android travel guide app built around Meshcherov Rail's travel blog. It is a standard
-single-app Android project written in Kotlin with Jetpack Compose (not a Kotlin Multiplatform project), so
-please write everything in this file and in PRs in English.
+## Project
 
-- Stack: Kotlin 2.1, AGP 8.7, Compose (BOM 2025.12), Hilt, Navigation Compose, Room, Ktor 3, kotlinx.serialization.
-- `compileSdk 36`, `targetSdk 36`, `minSdk 30`.
-- Multi-module layout with an api/impl split: `app`, `core`, `domain`, `design`, `data` (`:data:api`, `:data:impl`),
-  `auth` (`:auth:api`, `:auth:impl`), `error`, `home`, `profiling`.
-- The build logic is extracted into the `plugin/` included build with its own convention plugins and
-  `settings.gradle.kts`.
+Mejourney is a travel-blog Android app (author "merail" / Meshcherov Rail). It shows travel posts (covers + content with photos) grouped by country / place / year, with anonymous Firebase Auth, push notifications (Messaging), Crashlytics, Analytics, Remote Config (snowfall effect toggle), and offline caching via Room.
 
-## Build and checks
+- **Min SDK**: 30, **Target/Compile SDK**: 36, **JVM**: 17
+- **Application ID / namespace**: `merail.life.mejourney`
+- **Public GitHub**: https://github.com/merail/mejourney (branch `develop`)
+- **RuStore**: https://www.rustore.ru/catalog/app/merail.life.mejourney
+- **Backend (Ktor, self-hosted, open source)**: https://github.com/merail/mejourney-server
+
+## Build Commands
 
 ```bash
-./gradlew assembleDebug            # debug APK
-./gradlew installDebug             # build and install on a connected device
-./gradlew test                     # unit tests
-./gradlew lint                     # Android lint
-./gradlew :<module>:assembleDebug  # a single module
+./gradlew assembleDebug                          # Debug build
+./gradlew test                                   # All unit tests
+./gradlew :app:connectedDebugAndroidTest         # Instrumented tests (MockK + Hilt runner)
 ```
 
-The project is developed on macOS and Windows. On Windows use `.\gradlew.bat` from PowerShell or `./gradlew`
-from Git Bash.
+- Kotlin 2.1.10, AGP 8.7.3, Compose BOM 2025.12.00, KSP, Hilt 2.56, Room 2.8.4, Ktor client 3.1.3, Firebase BOM 34.6.0, Coil 2.7.0, SplashScreen 1.2.0, Baseline Profile 1.4.1.
+- Version catalog: `gradle/libs.versions.toml`. Configuration cache is enabled. Type-safe project accessors are enabled.
 
-## Working with the code
+## Architecture
 
-- New modules are registered in `settings.gradle.kts`; dependencies and versions go through the version catalog
-  in `gradle/libs.versions.toml`, never hardcoded in build scripts.
-- Layers: `app` depends on everything; `design` holds the theme and UI components; `domain` contains the model
-  and business rules without Android dependencies; `data` and `auth` provide api/impl pairs with Hilt bindings;
-  `error` holds shared error types.
-- Design decisions and known limitations are described in `README.md` and in the git history; check the current
-  branch before starting a large change.
+Clean, modular architecture with `api` / `impl` separation and offline-first data layer.
 
-## Git
+### Modules
 
-- Never commit, push, merge or rebase unless the user explicitly asks for it.
-- Work in the branch of the current task; do not switch branches or change the MR base without being told to.
+The Gradle convention plugin lives in `plugin/convention` (included build via `pluginManagement { includeBuild("plugin") }`), plugin id `convention.library.plugin` (class `LibraryConventionPlugin`). It applies `com.android.library` + Kotlin Android, sets namespace `merail.life.<module-path>`, compileSdk 36, minSdk 30, JVM toolchain 17, and injects `BuildConfig` fields from `local.properties`.
+
+| Module | Role |
+|--------|------|
+| `:app` | Composition root: Hilt, Compose UI, Firebase (Auth/Messaging/Crashlytics/Analytics/Remote Config), baseline profile |
+| `:core` | Shared utils: logging (`MejourneyLogger`), error types, extensions, mappers, navigation routes, permission requester |
+| `:domain` | Shared constants (`ServerConstants.ACCESS_TOKEN = "X-Mejourney-Token"`), test tags, home-element fields |
+| `:design` | Compose theme (Color/Type/Theme), reusable components, Coil extensions, styles |
+| `:data:api` | Repository interfaces + models |
+| `:data:impl` | Room database (offline-first) + Ktor server client (OkHttp engine) |
+| `:data:test` | Test-double repository for instrumentation tests |
+| `:home` | Home feature: tabs (countries/places/years), selector, content screens |
+| `:error` | Error dialog + error navigation |
+| `:auth:api` / `:auth:impl` | Anonymous Firebase Auth + Remote Config (snowfall flag) |
+| `:profiling` | Baseline profile generator + startup benchmarks |
+
+### Data flow
+
+`data/impl` exposes a three-layer structure: `ServerHttpClient` (Ktor client config with retries/timeouts) → `ServerApi` (raw HTTP calls) → `ServerRepository` (implements `IServerRepository`). All classes are `internal`; only `IServerRepository` from `:data:api` is exposed.
+
+`ServerHttpClient` has `expectSuccess = true` and sends `X-Mejourney-Token` from `BuildConfig.ACCESS_TOKEN`. Timeouts are 15 s; retry on server errors (max 3) and exceptions (max 3, exponential).
+
+## Configuration (local.properties)
+
+The server URL and token are not committed. They come from `local.properties` (read by the convention plugin and `app/build.gradle.kts`):
+
+```
+domainUrl=mejourney.duckdns.org
+accessToken=<X-Mejourney-Token value>
+```
+
+The convention plugin exposes them as `BuildConfig.DOMAIN_URL` and `BuildConfig.ACCESS_TOKEN`. Never commit `local.properties` or real token values.
+
+## Server API
+
+- `GET /covers` → list of cover DTOs.
+- `GET /content?coverId=<id>` → content DTO.
+- Auth header on every request: `X-Mejourney-Token: <accessToken>`.
+
+## Auth
+
+Anonymous sign-in via Firebase Auth (`AuthRepository.authorize()`, retries twice). Remote Config key `isSnowfallEnabled` toggles the snowfall effect on the home screen.
+
+## Signing (release)
+
+`app/build.gradle.kts` release signing reads env vars `RELEASE_KEYSTORE_FILE`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD`, or falls back to `keystore.keystore` + `local.properties` keys (`releaseKeystorePassword`, `releaseKeystoreAlias`, `releaseKeyPassword`). `versionCode`/`versionName` come from Gradle properties `VERSION_CODE` / `VERSION_NAME`.
+
+## Code Style
+
+- Kotlin official code style (`kotlin.code.style=official`)
+- Code comments: minimal, English only.
+- Commit messages: single line, English, no body / no Co-Authored-By.
